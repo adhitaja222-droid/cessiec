@@ -43,12 +43,12 @@ export async function onRequestPost({ request, env }) {
     const msgData = await msgRes.json();
     const att = msgData?.attachments?.[0];
     const attUrl = att?.proxy_url || att?.url || '';
-    const m = attUrl.match(/\/attachments\/(\d+\/\d+\/[^?]+)/);
-    if (!m) {
+    const idx = attUrl.indexOf('/attachments/');
+    if (idx === -1) {
       return Response.json({ error: 'No attachment path returned' }, { status: 502 });
     }
 
-    const externalAsset = `mp:attachments/${m[1]}`;
+    const externalAsset = `mp:${attUrl.slice(idx + 1)}`;
     return Response.json(
       { externalAsset, appId },
       { headers: { 'Cache-Control': 'public, max-age=86400' } },
