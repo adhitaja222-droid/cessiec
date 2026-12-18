@@ -8,6 +8,14 @@ const esc = (s) =>
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 
+const hdThumb = (u) => {
+  if (!u) return '';
+  if (/googleusercontent\.com|ggpht\.com/i.test(u)) {
+    return u.replace(/=w\d+-h\d+[^/?#]*/i, '=w800-h800-l90-rj').replace(/=s\d+[^/?#]*/i, '=s800');
+  }
+  return u;
+};
+
 export async function onRequestGet({ params, request }) {
   const id = String(params?.id || '').trim();
   const origin = new URL(request.url).origin;
@@ -18,19 +26,32 @@ export async function onRequestGet({ params, request }) {
   let cover = appLogo;
   let tracks = [];
   let owner = '';
+  let collage = [];
+  let row = null;
 
   if (id) {
     try {
       const api = `${SUPABASE_URL}/storage/v1/object/public/cessiec-media/shares/${encodeURIComponent(id)}.json`;
       const res = await fetch(api);
       if (res.ok) {
-        const row = await res.json();
+        row = await res.json();
         if (row && typeof row === 'object') {
           title = row.title || title;
           tracks = Array.isArray(row.tracks) ? row.tracks : [];
           owner = row.username || '';
           const firstThumb = tracks.find((t) => t && t.thumb)?.thumb;
-          cover = row.cover_url || firstThumb || appLogo;
+          cover = hdThumb(row.cover_url || firstThumb) || appLogo;
+          if (!row.has_custom_cover) {
+            const seen = new Set();
+            for (const t of tracks) {
+              const u = hdThumb(t && t.thumb);
+              if (u && !seen.has(u)) {
+                seen.add(u);
+                collage.push(u);
+                if (collage.length === 4) break;
+              }
+            }
+          }
           const parts = ['Playlist', owner || 'CessieC', `${tracks.length} songs`].filter(Boolean);
           description = parts.join(' • ');
         }
@@ -97,6 +118,12 @@ export async function onRequestGet({ params, request }) {
       width: 100%; aspect-ratio: 1; border-radius: 16px; object-fit: cover;
       background: #23232d; margin-bottom: 18px;
     }
+    .collage {
+      width: 100%; aspect-ratio: 1; border-radius: 16px; overflow: hidden;
+      display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+      margin-bottom: 18px; background: #23232d;
+    }
+    .collage img { width: 100%; height: 100%; object-fit: cover; display: block; }
     h1 { font-size: 24px; font-weight: 800; margin-bottom: 6px; }
     .sub { color: #a1a1aa; font-size: 14px; margin-bottom: 20px; }
     .btn {
@@ -121,7 +148,7 @@ export async function onRequestGet({ params, request }) {
       <img src="${esc(appLogo)}" alt="CessieC" />
       <span>Play now in the CessieC app</span>
     </div>
-    <img class="cover" src="${esc(cover)}" alt="${esc(title)}" />
+    ${!row?.has_custom_cover && collage.length === 4 ? `<div class="collage">${collage.map(u => `<img src="${esc(u)}" alt="" />`).join('')}</div>` : `<img class="cover" src="${esc(cover)}" alt="${esc(title)}" />`}
     <h1>${esc(title)}</h1>
     <div class="sub">${esc(description)}</div>
     <a class="btn btn-primary" href="${esc(deepLink)}">Buka di CessieC</a>
