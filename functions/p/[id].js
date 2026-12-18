@@ -21,17 +21,11 @@ export async function onRequestGet({ params, request }) {
 
   if (id) {
     try {
-      const api = `${SUPABASE_URL}/rest/v1/shared_playlists?id=eq.${encodeURIComponent(id)}&select=title,description,cover_url,tracks,username`;
-      const res = await fetch(api, {
-        headers: {
-          apikey: SUPABASE_KEY,
-          Authorization: `Bearer ${SUPABASE_KEY}`,
-        },
-      });
+      const api = `${SUPABASE_URL}/storage/v1/object/public/cessiec-media/shares/${encodeURIComponent(id)}.json`;
+      const res = await fetch(api);
       if (res.ok) {
-        const rows = await res.json();
-        const row = Array.isArray(rows) ? rows[0] : null;
-        if (row) {
+        const row = await res.json();
+        if (row && typeof row === 'object') {
           title = row.title || title;
           tracks = Array.isArray(row.tracks) ? row.tracks : [];
           owner = row.username || '';
