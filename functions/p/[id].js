@@ -92,6 +92,9 @@ export async function onRequestGet({ params, request }) {
   <meta property="og:title" content="${esc(title)}" />
   <meta property="og:description" content="${esc(description)}" />
   <meta property="og:image" content="${esc(cover)}" />
+  <meta property="og:image:width" content="800" />
+  <meta property="og:image:height" content="800" />
+  <meta property="og:image:type" content="image/jpeg" />
   <meta property="og:url" content="${esc(shareUrl)}" />
 
   <meta name="twitter:card" content="summary_large_image" />
