@@ -160,8 +160,37 @@
     }
     .hero-actions {
       display: flex;
+      align-items: center;
       justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
       margin-top: 28px;
+    }
+    .dl-stat {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 16px;
+      padding: 7px 18px;
+      min-width: 112px;
+      box-shadow: 0 6px 20px rgba(124, 93, 196, 0.08);
+    }
+    .dl-stat-label {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      line-height: 1.2;
+    }
+    .dl-stat-num {
+      font-size: 19px;
+      font-weight: 900;
+      color: var(--ink);
+      line-height: 1.2;
+      font-variant-numeric: tabular-nums;
     }
     .btn-outline-accent {
       display: inline-flex;
@@ -350,6 +379,10 @@
           <span class="btn-icon-circle">↓</span>
           <span>Unduh APK</span>
         </a>
+        <div class="dl-stat" aria-live="polite">
+          <span class="dl-stat-label">TOTAL UNDUH</span>
+          <span class="dl-stat-num" id="totalDownloads">1355</span>
+        </div>
       </div>
       <p class="hero-meta">Versi 1.0.2 · 63,35 MB · Android 8 ke atas</p>
     </section>
@@ -426,5 +459,72 @@
       Unduh APK
     </a>
   </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script>
+    (function () {
+      var el = document.getElementById('totalDownloads');
+      if (!el || !window.supabase) return;
+
+      var client = window.supabase.createClient(
+        'https://gqangjaayanavdwowtao.supabase.co',
+        'sb_publishable_uqndUz-oIJbcNdoh4SBEsg_YX-_Da1O'
+      );
+
+      var currentCount = 1355;
+      function renderCount(val) {
+        var n = Number(val);
+        if (!Number.isFinite(n) || n < 0) return;
+        currentCount = n;
+        el.textContent = String(Math.floor(n));
+      }
+
+      async function fetchCount() {
+        try {
+          var res = await client
+            .from('site_stats')
+            .select('count')
+            .eq('key', 'apk_downloads')
+            .maybeSingle();
+          if (res.data && typeof res.data.count !== 'undefined') {
+            renderCount(res.data.count);
+          }
+        } catch (_) {}
+      }
+
+      fetchCount();
+
+      // Realtime WebSocket updates across all visitors
+      try {
+        client
+          .channel('site_stats_apk_downloads')
+          .on(
+            'postgres_changes',
+            { event: '*', schema: 'public', table: 'site_stats', filter: 'key=eq.apk_downloads' },
+            function (payload) {
+              if (payload.new && typeof payload.new.count !== 'undefined') {
+                renderCount(payload.new.count);
+              }
+            }
+          )
+          .subscribe();
+      } catch (_) {}
+
+      // Fallback poll every 15s
+      setInterval(fetchCount, 15000);
+
+      // Increment on any Unduh / Unduh APK click
+      document.querySelectorAll('a[download]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          renderCount(currentCount + 1);
+          try {
+            client.rpc('increment_apk_downloads').then(function (res) {
+              if (res && typeof res.data === 'number') renderCount(res.data);
+            });
+          } catch (_) {}
+        });
+      });
+    })();
+  </script>
 </body>
 </html>
